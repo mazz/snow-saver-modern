@@ -1,6 +1,6 @@
 # SnowSaver modern port
 
-This standalone Xcode project builds a macOS 13+ Swift screen saver and an AppKit debug harness. It does not modify the legacy `SnowSaver.saver` or the Silicon Studio project.
+This standalone Xcode project builds a macOS 13+ Swift screen saver and an AppKit debug harness.
 
 ## Build and run
 
