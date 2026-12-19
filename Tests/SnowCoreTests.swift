@@ -77,4 +77,70 @@ final class SnowCoreTests: XCTestCase {
         XCTAssertEqual(command.status, .completed)
         XCTAssertNil(command.error)
     }
+
+    func testSnowflakeTriangleStripCoversAllFourCorners() throws {
+        guard let device = MTLCreateSystemDefaultDevice(),
+              let queue = device.makeCommandQueue() else { throw XCTSkip("Metal is unavailable") }
+        let bundle = Bundle(for: SnowRenderer.self)
+        let library = try device.makeDefaultLibrary(bundle: bundle)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "snowVertex")
+        descriptor.fragmentFunction = library.makeFunction(name: "snowFragment")
+        descriptor.colorAttachments[0].pixelFormat = .rgba8Unorm
+        let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        let targetDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 64,
+                                                                        height: 64, mipmapped: false)
+        targetDescriptor.usage = [.renderTarget, .shaderRead]
+        targetDescriptor.storageMode = .shared
+        let target = try XCTUnwrap(device.makeTexture(descriptor: targetDescriptor))
+        let sourceDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 2,
+                                                                        height: 2, mipmapped: false)
+        sourceDescriptor.textureType = .type2DArray
+        sourceDescriptor.arrayLength = 6
+        sourceDescriptor.usage = .shaderRead
+        let source = try XCTUnwrap(device.makeTexture(descriptor: sourceDescriptor))
+        let white: [UInt8] = [255, 255, 255, 255, 255, 255, 255, 255,
+                              255, 255, 255, 255, 255, 255, 255, 255]
+        for index in 0..<6 {
+            source.replace(region: MTLRegionMake2D(0, 0, 2, 2), mipmapLevel: 0, slice: index,
+                           withBytes: white, bytesPerRow: 8, bytesPerImage: 16)
+        }
+        let samplerDescriptor = MTLSamplerDescriptor()
+        samplerDescriptor.minFilter = .nearest
+        samplerDescriptor.magFilter = .nearest
+        let sampler = try XCTUnwrap(device.makeSamplerState(descriptor: samplerDescriptor))
+        let instance = SnowflakeInstance(position: SIMD3(0, 0, -2), size: 0.2,
+                                         rotation: SIMD3(.pi / 2, 0, 0), textureIndex: 0)
+        let instanceBuffer = try XCTUnwrap(device.makeBuffer(bytes: [instance],
+                                                             length: MemoryLayout<SnowflakeInstance>.stride,
+                                                             options: .storageModeShared))
+        var uniforms = SnowFrameUniforms(projection: SnowFrameUniforms.perspective(aspect: 1),
+                                         sky: .zero, fogStart: 8, fogEnd: 16, fogEnabled: 0)
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+        let command = try XCTUnwrap(queue.makeCommandBuffer())
+        let encoder = try XCTUnwrap(command.makeRenderCommandEncoder(descriptor: pass))
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setVertexBuffer(instanceBuffer, offset: 0, index: 0)
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<SnowFrameUniforms>.stride, index: 1)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<SnowFrameUniforms>.stride, index: 1)
+        encoder.setFragmentTexture(source, index: 0)
+        encoder.setFragmentSamplerState(sampler, index: 0)
+        encoder.drawPrimitives(type: SnowRenderer.primitiveType, vertexStart: 0, vertexCount: SnowRenderer.vertexCount)
+        encoder.endEncoding()
+        command.commit()
+        command.waitUntilCompleted()
+        XCTAssertEqual(command.status, .completed)
+        var pixels = [UInt8](repeating: 0, count: 64 * 64 * 4)
+        target.getBytes(&pixels, bytesPerRow: 64 * 4, from: MTLRegionMake2D(0, 0, 64, 64), mipmapLevel: 0)
+        for (x, y) in [(25, 23), (38, 23), (25, 40), (38, 40), (32, 32)] {
+            let offset = (y * 64 + x) * 4
+            XCTAssertEqual(Array(pixels[offset..<(offset + 3)]), [255, 255, 255], "Missing quad coverage at \(x), \(y)")
+        }
+        let outside = (5 * 64 + 5) * 4
+        XCTAssertEqual(Array(pixels[outside..<(outside + 3)]), [0, 0, 0])
+    }
 }

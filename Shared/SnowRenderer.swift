@@ -52,6 +52,8 @@ private enum SnowBufferResult {
 }
 
 public final class SnowRenderer {
+    static let primitiveType = MTLPrimitiveType.triangleStrip
+    static let vertexCount = 4
     public let layer = CAMetalLayer()
     public let simulation: SnowSimulation
     public var onError: ((Error) -> Void)?
@@ -191,7 +193,8 @@ public final class SnowRenderer {
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<SnowFrameUniforms>.stride, index: 1)
         encoder.setFragmentTexture(textures, index: 0)
         encoder.setFragmentSamplerState(sampler, index: 0)
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: flakes.count)
+        encoder.drawPrimitives(type: Self.primitiveType, vertexStart: 0, vertexCount: Self.vertexCount,
+                               instanceCount: flakes.count)
         encoder.endEncoding()
         command.present(drawable)
         let pool = bufferPool

@@ -25,10 +25,10 @@ struct SnowVertexOutput {
 };
 
 constant float2 snowCorners[4] = {
-    float2(-1, -1), float2(-1, 1), float2(1, 1), float2(1, -1)
+    float2(-1, -1), float2(-1, 1), float2(1, -1), float2(1, 1)
 };
 constant float2 snowUVs[4] = {
-    float2(0, 1), float2(0, 0), float2(1, 0), float2(1, 1)
+    float2(0, 1), float2(0, 0), float2(1, 1), float2(1, 0)
 };
 
 float3x3 snowRotation(float3 angle) {
