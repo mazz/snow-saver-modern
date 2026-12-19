@@ -20,6 +20,50 @@ final class SnowCoreTests: XCTestCase {
         XCTAssertEqual(SnowSettings.load(from: defaults), changed)
     }
 
+    func testResetToDefaultsCanBeCancelledOrSaved() throws {
+        _ = NSApplication.shared
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "SnowCoreTests.\(UUID())"))
+        SnowSettings.register(in: defaults)
+        let custom = SnowSettings(flakes: 30, size: 2, depth: 12, fog: 0.2, sky: SIMD3(1, 0, 0.5))
+        custom.save(to: defaults)
+        var changes: [SnowSettings] = []
+        let preferences = SnowPreferences(defaults: defaults) { changes.append($0) }
+        let panel = preferences.show()
+        let content = try XCTUnwrap(panel.contentView)
+        let reset = try XCTUnwrap(button("Reset to Defaults", in: content))
+        let cancel = try XCTUnwrap(button("Cancel", in: content))
+        let sliders = descendants(in: content).compactMap { $0 as? NSSlider }
+        let color = try XCTUnwrap(descendants(in: content).compactMap { $0 as? NSColorWell }.first)
+        XCTAssertEqual(sliders.prefix(3).map(\.doubleValue), [30, 2, 12])
+        XCTAssertEqual(sliders[3].doubleValue, 0.2, accuracy: 0.0001)
+        reset.performClick(nil)
+        XCTAssertEqual(sliders.prefix(3).map(\.doubleValue), [16, 1, 8])
+        XCTAssertEqual(sliders[3].doubleValue, 0.1, accuracy: 0.0001)
+        let rgb = try XCTUnwrap(color.color.usingColorSpace(.deviceRGB))
+        XCTAssertEqual(rgb.redComponent, 0.349, accuracy: 0.0001)
+        XCTAssertEqual(rgb.greenComponent, 0.514, accuracy: 0.0001)
+        XCTAssertEqual(rgb.blueComponent, 0.71, accuracy: 0.0001)
+        XCTAssertEqual(SnowSettings.load(from: defaults), custom)
+        XCTAssertTrue(changes.isEmpty)
+        cancel.performClick(nil)
+        XCTAssertEqual(SnowSettings.load(from: defaults), custom)
+        XCTAssertTrue(changes.isEmpty)
+        let reopened = preferences.show()
+        let reopenedContent = try XCTUnwrap(reopened.contentView)
+        try XCTUnwrap(button("Reset to Defaults", in: reopenedContent)).performClick(nil)
+        try XCTUnwrap(button("OK", in: reopenedContent)).performClick(nil)
+        XCTAssertEqual(SnowSettings.load(from: defaults), .defaults)
+        XCTAssertEqual(changes, [.defaults])
+    }
+
+    private func descendants(in view: NSView) -> [NSView] {
+        view.subviews.flatMap { [$0] + descendants(in: $0) }
+    }
+
+    private func button(_ title: String, in view: NSView) -> NSButton? {
+        descendants(in: view).compactMap { $0 as? NSButton }.first { $0.title == title }
+    }
+
     func testDepthOrderAndOriginalSpawn() {
         let simulation = SnowSimulation(settings: .defaults, random: { 0.5 })
         XCTAssertEqual(simulation.flakes.count, 16)

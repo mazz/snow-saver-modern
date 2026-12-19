@@ -24,13 +24,13 @@ public final class SnowPreferences: NSObject {
         stack.spacing = 14
         stack.translatesAutoresizingMaskIntoConstraints = false
         let settings = SnowSettings.load(from: defaults)
-        for (key, title, minimum, maximum, value) in [
-            ("flakes", "Snowflakes", 1.0, 1000.0, Double(settings.flakes)),
-            ("size", "Snowflake size", 0.05, 5.0, Double(settings.size)),
-            ("depth", "Depth of field", 1.0, 80.0, Double(settings.depth)),
-            ("fog", "Fog", 0.0, 1.0, Double(settings.fog))
+        for (key, title, minimum, maximum) in [
+            ("flakes", "Snowflakes", 1.0, 1000.0),
+            ("size", "Snowflake size", 0.05, 5.0),
+            ("depth", "Depth of field", 1.0, 80.0),
+            ("fog", "Fog", 0.0, 1.0)
         ] {
-            let slider = NSSlider(value: value, minValue: minimum, maxValue: maximum, target: nil, action: nil)
+            let slider = NSSlider(value: minimum, minValue: minimum, maxValue: maximum, target: nil, action: nil)
             slider.widthAnchor.constraint(greaterThanOrEqualToConstant: 200).isActive = true
             controls[key] = slider
             let label = NSTextField(labelWithString: title)
@@ -41,8 +41,6 @@ public final class SnowPreferences: NSObject {
             stack.addArrangedSubview(row)
         }
         let color = NSColorWell()
-        color.color = NSColor(deviceRed: CGFloat(settings.sky.x), green: CGFloat(settings.sky.y),
-                              blue: CGFloat(settings.sky.z), alpha: 1)
         color.widthAnchor.constraint(equalToConstant: 70).isActive = true
         self.color = color
         let colorLabel = NSTextField(labelWithString: "Sky")
@@ -51,14 +49,19 @@ public final class SnowPreferences: NSObject {
         colorRow.orientation = .horizontal
         colorRow.spacing = 12
         stack.addArrangedSubview(colorRow)
+        apply(settings)
+        let reset = NSButton(title: "Reset to Defaults", target: self, action: #selector(reset))
         let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancel))
         let ok = NSButton(title: "OK", target: self, action: #selector(save))
         ok.keyEquivalent = "\r"
         cancel.keyEquivalent = "\u{1b}"
-        let buttons = NSStackView(views: [cancel, ok])
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let buttons = NSStackView(views: [reset, spacer, cancel, ok])
         buttons.orientation = .horizontal
         buttons.spacing = 12
         stack.addArrangedSubview(buttons)
+        buttons.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         window.contentView = NSView()
         if let view = window.contentView {
             view.addSubview(stack)
@@ -70,6 +73,19 @@ public final class SnowPreferences: NSObject {
         }
         panel = window
         return window
+    }
+
+    @objc private func reset() {
+        apply(.defaults)
+    }
+
+    private func apply(_ settings: SnowSettings) {
+        controls["flakes"]?.doubleValue = Double(settings.flakes)
+        controls["size"]?.doubleValue = Double(settings.size)
+        controls["depth"]?.doubleValue = Double(settings.depth)
+        controls["fog"]?.doubleValue = Double(settings.fog)
+        color?.color = NSColor(deviceRed: CGFloat(settings.sky.x), green: CGFloat(settings.sky.y),
+                               blue: CGFloat(settings.sky.z), alpha: 1)
     }
 
     @objc private func cancel() {

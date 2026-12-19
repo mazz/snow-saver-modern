@@ -4,7 +4,7 @@ This standalone Xcode project builds a macOS 13+ Swift screen saver and an AppKi
 
 ## Build and run
 
-Open `SnowSaver.xcodeproj` and select **SnowSaverHarness** to run/debug in a resizable window. Use **Command-comma** to open the options sheet. Select **SnowSaver** to build the plug-in, or build both from the command line:
+Open `SnowSaver.xcodeproj` and select **SnowSaverHarness** to run/debug in a resizable window. Use **Command-comma** to open the options sheet. **Reset to Defaults** restores the original values in the sheet; select **OK** to save them or **Cancel** to keep your current settings. Select **SnowSaver** to build the plug-in, or build both from the command line:
 
 ```sh
 xcodebuild -project SnowSaver.xcodeproj -scheme SnowSaverHarness -destination 'platform=macOS' test
