@@ -131,6 +131,7 @@ public final class SnowRenderer {
         if layer.drawableSize.width != CGFloat(width) || layer.drawableSize.height != CGFloat(height) {
             layer.drawableSize = CGSize(width: width, height: height)
         }
+        simulation.setAspectRatio(Float(width) / Float(height))
     }
 
     public func resetClock() {

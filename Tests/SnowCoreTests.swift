@@ -1,6 +1,7 @@
 import AppKit
 import Metal
 import QuartzCore
+import simd
 import XCTest
 @testable import SnowCore
 
@@ -28,6 +29,40 @@ final class SnowCoreTests: XCTestCase {
         XCTAssertEqual(simulation.flakes.first?.position.y, 13)
         XCTAssertEqual(simulation.flakes.first?.textureIndex, 3)
         XCTAssertEqual(simulation.flakes.first?.rotation.x ?? 0, .pi, accuracy: 0.0001)
+    }
+
+    func testSpawnMarginsAcrossAspectRatiosAndWraps() {
+        var sample: Float = 0
+        let simulation = SnowSimulation(settings: SnowSettings(flakes: 1, depth: 1), random: { sample })
+        for aspect in [Float(16.0 / 9), Float(4.0 / 3), Float(9.0 / 16)] {
+            simulation.setAspectRatio(aspect)
+            let projection = SnowFrameUniforms.perspective(aspect: aspect)
+            sample = 0
+            simulation.configure(SnowSettings(flakes: 2, depth: 1))
+            simulation.configure(SnowSettings(flakes: 1, depth: 1))
+            let first = simulation.flakes[0].position
+            let left = projection * SIMD4(first.x, 0, first.z, 1)
+            XCTAssertEqual((left.x / left.w + 1) / 2, 0.05, accuracy: 0.0001)
+            sample = 1
+            for _ in 0..<60 { simulation.advance(by: 0.1) }
+            let wrapped = simulation.flakes[0].position
+            let right = projection * SIMD4(wrapped.x, 0, wrapped.z, 1)
+            XCTAssertEqual((right.x / right.w + 1) / 2, 0.95, accuracy: 0.0001)
+        }
+    }
+
+    func testResizingPreservesNormalizedHorizontalPosition() {
+        let simulation = SnowSimulation(settings: SnowSettings(flakes: 1), random: { 0.25 })
+        let initial = simulation.flakes[0].position
+        let oldProjection = SnowFrameUniforms.perspective(aspect: simulation.aspectRatio)
+        let old = oldProjection * SIMD4(initial.x, 0, initial.z, 1)
+        simulation.setAspectRatio(9.0 / 16)
+        let resized = simulation.flakes[0].position
+        let newProjection = SnowFrameUniforms.perspective(aspect: simulation.aspectRatio)
+        let new = newProjection * SIMD4(resized.x, 0, resized.z, 1)
+        XCTAssertEqual(new.x / new.w, old.x / old.w, accuracy: 0.0001)
+        XCTAssertEqual(resized.y, initial.y)
+        XCTAssertEqual(resized.z, initial.z)
     }
 
     func testFixedPhysicsAndWrapping() {

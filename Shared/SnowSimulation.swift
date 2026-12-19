@@ -77,9 +77,11 @@ public final class SnowSimulation {
     public static let textureCount = 6
     public static let minimumDepth: Float = 6
     public static let fogStart: Float = 8
+    public static let horizontalMargin: Float = 0.05
 
     public private(set) var settings: SnowSettings
     public private(set) var flakes: [SnowflakeInstance] = []
+    public private(set) var aspectRatio: Float = 16.0 / 9.0
     private var states: [SnowflakeState] = []
     private var random: () -> Float
     private var elapsed: Double = 0
@@ -104,6 +106,18 @@ public final class SnowSimulation {
         }
     }
 
+    public func setAspectRatio(_ aspect: Float) {
+        guard aspect.isFinite, aspect > 0 else { return }
+        let next = max(0.001, aspect)
+        guard next != aspectRatio else { return }
+        let scale = next / aspectRatio
+        for i in states.indices {
+            states[i].instance.position.x *= scale
+        }
+        aspectRatio = next
+        refreshInstances()
+    }
+
     public func advance(by delta: Double) {
         guard delta > 0, delta.isFinite else { return }
         elapsed += min(delta, 0.1)
@@ -115,7 +129,7 @@ public final class SnowSimulation {
                 flake.instance.rotation += flake.spin
                 if flake.instance.position.y < flake.instance.position.z {
                     flake.instance.position.y = -flake.instance.position.z * 0.5
-                    let halfWidth = abs(flake.instance.position.z) * 0.5
+                    let halfWidth = horizontalSpawnExtent(depth: abs(flake.instance.position.z))
                     flake.instance.position.x = (random() * 2 - 1) * halfWidth
                     flake.instance.textureIndex = textureIndex()
                 }
@@ -139,7 +153,7 @@ public final class SnowSimulation {
         states = (0..<settings.flakes).map { index in
             let depth = Self.minimumDepth + settings.depth * Float(settings.flakes - index) / Float(settings.flakes)
             let z = -depth
-            let x = (random() * 2 - 1) * depth * 0.5
+            let x = (random() * 2 - 1) * horizontalSpawnExtent(depth: depth)
             let y = depth - random() * 2
             let rotation = SIMD3(random(), random(), random()) * (360 * .pi / 180)
             let spin = SIMD3(random(), random(), random()) * (4 * .pi / 180)
@@ -148,6 +162,11 @@ public final class SnowSimulation {
                                   spin: spin)
         }
         refreshInstances()
+    }
+
+    private func horizontalSpawnExtent(depth: Float) -> Float {
+        depth * tan(SnowFrameUniforms.fieldOfViewDegrees * Float.pi / 360) * aspectRatio *
+            (1 - 2 * Self.horizontalMargin)
     }
 
     private func textureIndex() -> UInt32 {
@@ -160,6 +179,7 @@ public final class SnowSimulation {
 }
 
 public struct SnowFrameUniforms {
+    static let fieldOfViewDegrees: Float = 45
     public var projection: simd_float4x4
     public var sky: SIMD4<Float>
     public var fogStart: Float
@@ -168,7 +188,7 @@ public struct SnowFrameUniforms {
     public var padding: Float = 0
 
     public static func perspective(aspect: Float, near: Float = 0.1, far: Float = 100) -> simd_float4x4 {
-        let y = 1 / tan(45 * Float.pi / 360)
+        let y = 1 / tan(fieldOfViewDegrees * Float.pi / 360)
         let x = y / max(0.001, aspect)
         return simd_float4x4(columns: (SIMD4(x, 0, 0, 0), SIMD4(0, y, 0, 0),
                                        SIMD4(0, 0, -(far + near) / (far - near), -1),
